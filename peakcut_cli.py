@@ -126,7 +126,7 @@ def _as_owner():
     sys.path.insert(0, str(ROOT))
     os.environ.setdefault("PEAKCUT_DATA", str(DATA))
     from studio import auth, ctx
-    return ctx.as_user(auth.local_user())
+    return ctx.as_user(auth.local_user().id)
 
 
 def upload(job, clip_ids, privacy):
@@ -159,7 +159,10 @@ def cmd_check(_a):
     for k in ("PEAKCUT_AI_PROVIDER", "PEAKCUT_AI_MODELS", "PEAKCUT_AI_KEY", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"):
         print(f"{k:24} {'set' if os.environ.get(k, '').strip() else 'not set'}")
     ensure_server()
-    r = api.post("/api/ai/test", json={})
+    try:
+        r = api.post("/api/ai/test", json={}, timeout=400)
+    except httpx.TimeoutException:
+        r = httpx.Response(504, text="the AI did not answer within 400 seconds")
     print(f"{'AI test':24} {'OK' if r.status_code < 400 else 'FAILED: ' + r.text[:300]}")
     ok &= r.status_code < 400
     if all(os.environ.get(k) for k in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN")):
